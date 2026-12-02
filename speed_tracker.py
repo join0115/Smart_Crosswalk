@@ -98,14 +98,14 @@ def update(track_id, cx, cy, fps, current_frame, crosswalk_roi=None):
     avg_speed_kmh  = avg_speed_px_s * config.PIXEL_TO_METER * 3.6
 
     # ── 움직임 여부 ──
-    is_moving = avg_speed_px_s > config.MOVING_THRESHOLD
+    is_moving = bool(avg_speed_px_s > config.MOVING_THRESHOLD)
 
     # ── 감속 여부: 속도 히스토리 선형 기울기 ──
     is_decelerating = False
     if len(speeds) >= config.DECEL_MIN_FRAMES:
         x     = np.arange(len(speeds), dtype=float)
         slope = np.polyfit(x, speeds, 1)[0]
-        is_decelerating = slope < config.DECEL_SLOPE_THRESHOLD
+        is_decelerating = bool(slope < config.DECEL_SLOPE_THRESHOLD)
 
     # ── 접근/이탈 판단: 거리 히스토리 기울기 ──
     is_approaching = None   # None = 데이터 부족
@@ -121,7 +121,7 @@ def update(track_id, cx, cy, fps, current_frame, crosswalk_roi=None):
             x     = np.arange(len(hist["distances"]), dtype=float)
             slope = np.polyfit(x, hist["distances"], 1)[0]
             # 기울기 음수 = 거리 줄어듦 = 접근 중
-            is_approaching = slope < -config.APPROACH_SLOPE_THRESHOLD
+            is_approaching = bool(slope < -config.APPROACH_SLOPE_THRESHOLD)
 
     return {
         "cur_speed_kmh":  cur_speed_kmh,

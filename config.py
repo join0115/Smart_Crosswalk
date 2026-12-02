@@ -120,3 +120,16 @@ SCORE_VEHICLE_IN_CW      = 20   # 차량이 횡단보도 ROI 진입
 SCORE_NO_PEDESTRIAN      = 10   # 횡단보도 사람 없음
 SCORE_DECEL_PER_VEHICLE  = 5    # 감속 차량 1대당
 SCORE_STOP_PER_VEHICLE   = 10   # 정지 차량 1대당
+
+# =====================================================
+# 신호등 연동 (risk_service)
+# 실제 신호등 하드웨어 없이, main.py 에서 키보드(s) 또는
+# --signal-cycle 옵션으로 가상 신호를 넣어 테스트한다.
+# =====================================================
+
+SIGNAL_PED_GREEN = "PED_GREEN"   # 보행자 신호 (차량 정지해야 함)
+SIGNAL_CAR_GREEN = "CAR_GREEN"   # 차량 신호 (보행자 건너면 안 됨)
+SIGNAL_STATES    = (None, SIGNAL_PED_GREEN, SIGNAL_CAR_GREEN)  # s 키 전환 순서 (None = 신호 정보 없음)
+
+SCORE_SIGNAL_VIOLATION = 25   # 보행자 신호인데 감속 없이 접근/진입하는 차량 1대당
+SCORE_JAYWALK          = 20   # 차량 신호인데 횡단보도 위에 사람이 있음 (무단횡단 의심)

@@ -29,6 +29,11 @@ RISK_COLORS = {
 
 _score_history = deque(maxlen=config.SCORE_HISTORY_LEN)
 
+
+def reset():
+    """스무딩 히스토리 초기화 (새 영상 시작 시 / 테스트 격리용)"""
+    _score_history.clear()
+
 # =====================================================
 # 점수 구간 → 레벨
 # =====================================================
@@ -53,17 +58,13 @@ def calculate_risk(
     pedestrian_count,   # 횡단보도 위 사람 수
     waiting_count,      # 대기 중 사람 수
     vehicles_in_roi,    # 차량 목록
-    signal=None,        # 신호 상태 (추후 추가 예정)
+    signal=None,        # 신호 상태: None / config.SIGNAL_PED_GREEN / config.SIGNAL_CAR_GREEN
 ):
+    if signal not in config.SIGNAL_STATES:
+        raise ValueError(f"알 수 없는 신호 상태: {signal!r}")
+
     score     = 0
     breakdown = {}
-
-    # =================================================
-    # 신호 체계 (추후 추가)
-    # =================================================
-
-    if signal is not None:
-        pass  # TODO
 
     # =================================================
     # ① 횡단보도 위 사람
@@ -90,6 +91,7 @@ def calculate_risk(
     moving_count        = 0
     approach_count      = 0
     vehicle_in_cw_count = 0
+    violation_count     = 0   # 보행자 신호 중 위반 의심 차량 수
 
     for v in vehicles_in_roi:
         si   = v["speed_info"]
@@ -100,7 +102,8 @@ def calculate_risk(
             moving_count += 1
 
         # 횡단보도 ROI 진입
-        if dist is not None and dist == 0:
+        in_crosswalk = dist is not None and dist == 0
+        if in_crosswalk:
             vehicle_in_cw_count += 1
             s = config.SCORE_VEHICLE_IN_CW
             score += s
@@ -123,6 +126,16 @@ def calculate_risk(
                 score += s
                 breakdown[f"ID:{v['track_id']} 감속없이 접근"] = s
 
+        # 신호 위반 의심: 보행자 신호인데 (감속 없이 접근) 또는 (횡단보도 안에서 움직임)
+        if signal == config.SIGNAL_PED_GREEN:
+            rushing = approaching and not si["is_decelerating"]
+            moving_in_cw = in_crosswalk and si["is_moving"]
+            if rushing or moving_in_cw:
+                violation_count += 1
+                s = config.SCORE_SIGNAL_VIOLATION
+                score += s
+                breakdown[f"ID:{v['track_id']} 신호위반 의심"] = s
+
     if moving_count > 0:
         s = moving_count * config.SCORE_VEHICLE_MOVING
         score += s
@@ -139,7 +152,16 @@ def calculate_risk(
         breakdown["다중 차량 접근"] = s
 
     # =================================================
-    # ④ 감소 조건
+    # ④ 신호 체계 — 차량 신호인데 횡단보도에 사람 (무단횡단 의심)
+    # =================================================
+
+    if signal == config.SIGNAL_CAR_GREEN and pedestrian_count > 0:
+        s = config.SCORE_JAYWALK
+        score += s
+        breakdown["무단횡단 의심"] = s
+
+    # =================================================
+    # ⑤ 감소 조건
     # =================================================
 
     if pedestrian_count == 0:
@@ -177,4 +199,6 @@ def calculate_risk(
         "score":     smoothed_score,
         "raw_score": score,
         "breakdown": breakdown,
+        "signal":    signal,
+        "violation_count": violation_count,
     }

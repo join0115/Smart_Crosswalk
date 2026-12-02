@@ -69,4 +69,4 @@ def is_waiting(track_id, cx, cy, fps, current_frame):
     ys       = [p[1] for p in hist]
     max_move = np.sqrt((max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2)
 
-    return max_move <= config.WAITING_MOVE_THRESHOLD
+    return bool(max_move <= config.WAITING_MOVE_THRESHOLD)

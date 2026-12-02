@@ -6,6 +6,7 @@ import numpy as np
 from PIL import ImageFont, ImageDraw, Image
 import config
 from risk_service import RISK_LEVELS, RISK_COLORS
+from signal_controller import SIGNAL_LABELS
 
 INFO_WIDTH  = 400
 INFO_HEIGHT = 680
@@ -130,6 +131,9 @@ def draw_risk_panel(frame, risk):
     cv2.addWeighted(overlay, 0.65, frame, 0.35, 0, frame)
 
     put_text(frame, f"위험도 : {label}  (점수 {score})", (20, 12), FONT_LARGE, color)
+
+    signal_label = SIGNAL_LABELS.get(risk.get("signal"), "신호 없음")
+    put_text(frame, f"[{signal_label}]  s: 신호 전환", (max(20, w - 330), 16), FONT_MEDIUM, (230, 230, 230))
 
 # =====================================================
 # 정보 창

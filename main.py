@@ -1,5 +1,6 @@
 # main.py - 실행 진입점 (흐름만)
 
+import argparse
 import cv2
 import config
 import detector
@@ -8,10 +9,24 @@ import wait_tracker
 import speed_tracker
 from roi_manager import is_inside_roi, run_roi_setup, build_waiting_roi, roi_areas
 from risk_service import calculate_risk
+from signal_controller import SignalController
 
-def main():
 
-    cap = cv2.VideoCapture(config.VIDEO_SOURCE)
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Smart Crosswalk 위험도 분석")
+    parser.add_argument("--source", default=config.VIDEO_SOURCE, help="입력 영상 경로")
+    parser.add_argument(
+        "--signal-cycle", type=float, default=None, metavar="SEC",
+        help="가상 신호를 SEC초마다 보행자/차량으로 자동 전환 (생략 시 s 키로 수동 전환)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    signal_ctrl = SignalController(cycle_sec=args.signal_cycle)
+
+    cap = cv2.VideoCapture(args.source)
     if not cap.isOpened():
         print("영상 열기 실패")
         return
@@ -74,13 +89,13 @@ def main():
     # =================================================
 
     try:
-        _run_loop(cap, fps, roi_areas)
+        _run_loop(cap, fps, roi_areas, signal_ctrl)
     finally:
         cap.release()
         cv2.destroyAllWindows()
 
 
-def _run_loop(cap, fps, roi_areas):
+def _run_loop(cap, fps, roi_areas, signal_ctrl):
     frame_idx = 0
 
     while True:
@@ -188,6 +203,7 @@ def _run_loop(cap, fps, roi_areas):
             pedestrian_count = pedestrian_count,
             waiting_count    = waiting_count,
             vehicles_in_roi  = vehicles_in_roi,
+            signal           = signal_ctrl.current(frame_idx, fps),
         )
 
         # ── 표시 ──
@@ -195,8 +211,11 @@ def _run_loop(cap, fps, roi_areas):
         visualizer.draw_info_window(pedestrian_count, waiting_count, vehicles_in_roi, risk)
 
         cv2.imshow("Smart Crosswalk", frame)
-        if cv2.waitKey(1) & 0xFF == ord("q"):
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("q"):
             break
+        elif key == ord("s"):
+            signal_ctrl.toggle()
 
 
 if __name__ == "__main__":
